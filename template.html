@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty Assistant</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--mute:#5d6672;--line:#e2e6ea;--buy:#0b7a43;--watch:#9a6700;--avoid:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f25;--ink:#eceff3;--mute:#9aa4b0;--line:#2b323a;--buy:#3fbf7f;--watch:#e0a82e;--avoid:#f1706a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 16px 8px}
+h1{font-size:20px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px}
+.warn{margin:10px 16px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--watch);background:var(--card);border-radius:8px;font-size:13px}
+.alert{margin:10px 16px;padding:12px;border-radius:8px;font-weight:600;border:2px solid var(--avoid);color:var(--avoid);background:var(--card)}
+.mkt{margin:10px 16px;padding:10px 12px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:13px}
+.ctrl{display:flex;gap:8px;padding:4px 16px 0}
+.ctrl select,.ctrl input{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;min-width:0}
+.ctrl select{flex:0 0 auto;max-width:48%}
+.ctrl input{flex:1}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px}
+nav button{flex:1 1 30%;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;font-weight:600}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{padding:0 16px 32px;display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sym{font-weight:700;font-size:16px}
+.badge{font-weight:700;font-size:12px;padding:3px 8px;border-radius:99px;border:1px solid currentColor}
+.BUY,.ACCUMULATE,.HOLD,.OK{color:var(--buy)}.WATCH,.REVIEW,.CAUTION{color:var(--watch)}.AVOID,.SKIP,.SELL,.FALLING{color:var(--avoid)}
+.meta{color:var(--mute);font-size:13px;margin-top:2px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0;font-size:13px;color:var(--ink)}
+.grid b{display:block;font-size:15px}
+.live{display:block;font-size:12px;font-weight:600;min-height:0}
+ul{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
+.hist{margin-top:8px;font-size:12px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px}
+.news{margin-top:8px;font-size:12px;border-top:1px dashed var(--line);padding-top:6px;color:var(--mute)}
+.news a{color:var(--ink)}
+.flag{color:var(--avoid);font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form label{font-size:12px;color:var(--mute);display:block}
+form input,form select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+form .full{grid-column:1/-1}
+button.act{padding:10px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-weight:700}
+button.small{padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--mute);font:inherit;font-size:12px}
+button.more{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:600}
+textarea{width:100%;min-height:70px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px monospace}
+.pl{font-weight:700}
+footer{padding:0 16px 40px;color:var(--mute);font-size:12px}
+
+/* ---------- motion and polish ---------- */
+h1{background:linear-gradient(90deg,var(--ink),var(--buy),var(--ink));background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 7s linear infinite}
+@keyframes shine{to{background-position:200% center}}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes grow{from{width:0}to{width:var(--w)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 50%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 16px 2px color-mix(in srgb,var(--avoid) 45%,transparent)}}
+@keyframes fadein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.5)}}
+.card{animation:rise .55s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0) * 55ms);transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.14);border-color:currentColor}
+.card.BUY,.card.ACCUMULATE,.card.HOLD{border-left:4px solid var(--buy)}
+.card.WATCH,.card.REVIEW{border-left:4px solid var(--watch)}
+.card.AVOID,.card.SKIP,.card.SELL{border-left:4px solid var(--avoid)}
+.bar{overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:currentColor;width:var(--w,0);animation:grow 1s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0) * 55ms + 150ms)}
+.card.SELL .badge,.card.BUY .badge{animation:pulse 1.8s ease-out infinite}
+.alert{animation:fadein .5s ease both,glow 2.2s ease-in-out infinite .5s}
+.mkt{animation:fadein .6s ease both}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:6px;animation:blink 1.6s ease-in-out infinite}
+nav button{transition:transform .15s,background .25s,color .25s,box-shadow .25s}
+nav button:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.15)}
+nav button:active,button.act:active{transform:scale(.96)}
+button.act{transition:transform .15s,opacity .2s}
+button.act:hover{opacity:.9}
+details.card summary{cursor:pointer}
+.noanim .card,.noanim .bar i,.noanim .card .badge{animation:none!important}
+.ask{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px}
+.ask summary{cursor:pointer;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+form.askf{display:flex;gap:6px}
+form.askf input{flex:1;min-width:0}
+form.askf button{flex:0 0 auto}
+.ans{margin-top:8px;line-height:1.5}
+.ans ul{list-style:none;padding-left:0;color:var(--ink)}
+.ans li{margin:3px 0}
+.ok{color:var(--buy);font-weight:700}.no{color:var(--avoid);font-weight:700}
+.ans .verdict{margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ans textarea{min-height:130px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}h1{color:var(--ink);background:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nifty Assistant</h1>
+  <div class="sub" id="asof"></div>
+  <div class="sub" id="qstat"></div>
+</header>
+<div class="ctrl">
+  <select id="uni" aria-label="Which stocks to show"></select>
+  <input id="q" type="search" placeholder="Search a stock, e.g. HCLTECH" aria-label="Search stock" autocomplete="off">
+</div>
+<div id="uwarn"></div>
+<div class="warn"><b>Read this first.</b> These are rule-based scores from past prices and company numbers. They are <b>not</b> a chance of profit, not a guarantee and not licensed investment advice. Any stock can fall. Use a stop-loss and risk only money you can afford to lose.</div>
+<div id="alert"></div>
+<div id="mkt"></div>
+<nav>
+  <button id="b-picks" aria-pressed="true">Top picks</button>
+  <button id="b-budget" aria-pressed="false">Small budget</button>
+  <button id="b-hold" aria-pressed="false">My holdings</button>
+  <button id="b-short" aria-pressed="false">Short term</button>
+  <button id="b-long" aria-pressed="false">Long term</button>
+</nav>
+<main id="list"></main>
+<footer id="foot"></footer>
+<script>
+const D = __DATA__;
+const KEY = "nifty_assistant_holdings_v1", CAPKEY = "nifty_assistant_capital_v1", UKEY = "nifty_assistant_universe_v1", BKEY = "nifty_assistant_budget_v1";
+const TABS = ["picks", "budget", "hold", "short", "long"];
+const store = {get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }};
+const pct = x => x == null ? "n/a" : (x * 100).toFixed(0) + "%";
+const inr = x => "₹" + Number(x).toLocaleString("en-IN", {maximumFractionDigits: 2});
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+const BAD = /\b(fraud|probe|raid|default|downgrade[sd]?|plunge[sd]?|crash(es|ed)?|penalty|resign(s|ed|ation)?|lawsuit|ban(ned)?|slump(s|ed)?|profit warning|investigation|scam)\b/i;
+D.news = D.news || {};
+const SMAP = {}, LMAP = {};
+D.short.forEach(r => { SMAP[r.symbol] = r; });
+D.long.forEach(r => { LMAP[r.symbol] = r; });
+const nameOf = sym => (LMAP[sym] && LMAP[sym].name) || sym;
+const AV = (D.universe && D.universe.available) || ["50"];
+let tab = "picks", UNI = AV.includes(store.get(UKEY)) ? store.get(UKEY) : "50", LIMIT = 30, QUERY = "", Q = null, GH = [];
+const inU = r => (r.idx || ["50"]).includes(UNI);
+const SH = () => D.short.filter(inU);
+const LG = () => D.long.filter(inU);
+const matchQ = r => !QUERY || r.symbol.includes(QUERY) || nameOf(r.symbol).toUpperCase().includes(QUERY);
+
+/* ---------- live (delayed) prices ---------- */
+const qAge = () => Q ? (Date.now() - Date.parse(Q.as_of)) / 60000 : Infinity;
+const qFresh = () => qAge() <= 30;
+const livePx = sym => (Q && qFresh() && Q.prices[sym]) ? Q.prices[sym].p : null;
+const istTime = iso => new Date(iso).toLocaleTimeString("en-IN", {timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit"});
+const liveHtml = sym => `<span class="live" data-live="${esc(sym)}"></span>`;
+function paintLive() {
+  document.querySelectorAll("[data-live]").forEach(el => {
+    const q = Q && qFresh() && Q.prices[el.dataset.live];
+    el.innerHTML = q ? `<span class="${q.c >= 0 ? "HOLD" : "SELL"}">Live* ${inr(q.p)} (${q.c >= 0 ? "+" : ""}${(q.c * 100).toFixed(2)}%)</span>` : "";
+  });
+  const st = document.getElementById("qstat");
+  if (!Q) st.textContent = "Delayed live prices: none yet. They update every ~5 minutes on weekdays from 9:10 AM to 3:45 PM IST.";
+  else if (qFresh()) st.innerHTML = `<span class="OK"><span class="dot"></span></span>Delayed prices* updated ${istTime(Q.as_of)} IST (${Math.max(0, Math.round(qAge()))} min ago)`;
+  else st.textContent = `Delayed prices last updated ${new Date(Q.as_of).toLocaleDateString("en-IN", {timeZone: "Asia/Kolkata", day: "numeric", month: "short"})} ${istTime(Q.as_of)} IST. Showing closing prices.`;
+}
+const busy = () => { const a = document.activeElement; return (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || document.querySelector(".ask[open]"); };
+function rerenderQuiet() { document.body.classList.add("noanim"); render(); document.body.classList.remove("noanim"); }
+async function pollQuotes() {
+  try {
+    const r = await fetch("quotes.json?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && j.prices) { Q = j; paintLive(); topBanners(); if ((tab === "hold") && !busy()) rerenderQuiet(); }
+  } catch (e) {}
+}
+
+/* ---------- holdings: saved in this browser and/or in docs/holdings.json on GitHub ---------- */
+const validH = x => x && typeof x.symbol === "string" && x.price > 0 && x.qty > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.date || "") && (x.type === "short" || x.type === "long");
+function loadH() { try { const a = JSON.parse(store.get(KEY) || "[]"); return Array.isArray(a) ? a.filter(validH) : []; } catch (e) { return []; } }
+function saveH(h) { store.set(KEY, JSON.stringify(h)); }
+const allH = () => GH.concat(loadH().map((h, i) => Object.assign({}, h, {src: "local", li: i})));
+async function loadGitHoldings() {
+  try {
+    const r = await fetch("holdings.json?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) return;
+    const a = await r.json();
+    if (Array.isArray(a)) { GH = a.filter(validH).map(h => Object.assign({}, h, {symbol: h.symbol.toUpperCase(), src: "git"})); render(); }
+  } catch (e) {}
+}
+
+/* ---------- keep / sell logic ---------- */
+function evaluate(h) {
+  const s = SMAP[h.symbol], l = LMAP[h.symbol];
+  if (!s) return {verdict: "REVIEW", why: ["No price data for this stock today. Check it in Zerodha."], px: null};
+  const live = livePx(h.symbol), px = live != null ? live : s.price, ret = px / h.price - 1, atrPct = s.atr / s.price;
+  const stop = h.price * (1 - 3 * atrPct), target = h.price * (1 + 5 * atrPct);
+  const days = Math.floor((Date.now() - new Date(h.date).getTime()) / 864e5);
+  const m = D.market, why = [];
+  let verdict = "HOLD";
+  if (h.type === "short") {
+    if (px <= stop) { verdict = "SELL"; why.push("Price is at or below your stop-loss (" + inr(stop) + "). Sell to limit the loss."); }
+    else if (px >= target) { verdict = "SELL"; why.push("Price reached your target (" + inr(target) + "). Book the profit."); }
+    else if (s.score < 50) { verdict = "SELL"; why.push("Signal turned weak (score " + s.score + "/100)."); }
+    else if (m && m.status === "FALLING" && px < s.sma50) { verdict = "SELL"; why.push("Market is falling and this stock is below its 50-day average."); }
+    else {
+      if (s.score < 70) { verdict = "WATCH"; why.push("Signal is not strong any more (score " + s.score + "/100)."); }
+      if ((px - stop) / px < 0.015) { verdict = "WATCH"; why.push("Price is within 1.5% of your stop-loss."); }
+      if (m && m.status === "FALLING") { if (verdict === "HOLD") verdict = "WATCH"; why.push("Market is falling. Keep your stop-loss ready."); }
+      if (days > 90) { verdict = "REVIEW"; why.push("Held for " + days + " days, longer than the 3-month plan. Decide whether to keep it."); }
+      if (verdict === "HOLD") why.push("Trend and score are still fine. Keep, stop-loss " + inr(stop) + ", target " + inr(target) + ".");
+    }
+  } else {
+    if (l && l.score < 55) { verdict = "REVIEW"; why.push("Business score dropped to " + l.score + "/100. Re-check why you own it."); }
+    if (ret <= -0.25) { verdict = "REVIEW"; why.push("Down " + Math.abs(ret * 100).toFixed(0) + "% from your buy price. Re-check the business, not the daily price."); }
+    if (m && m.status === "FALLING" && verdict === "HOLD") why.push("Market is falling. For long-term holdings dips are normal, so do not panic-sell.");
+    if (verdict === "HOLD") why.push("Long-term holding looks fine. No action needed.");
+  }
+  return {verdict, why, px, ret, stop, target, s, l, live};
+}
+
+/* ---------- shared pieces ---------- */
+function newsHtml(sym) {
+  const items = D.news[sym] || [];
+  if (!items.length) return "";
+  return `<div class="news"><b>Latest headlines</b><ul>${items.map(n => {
+    const flag = BAD.test(n.title) ? ' <span class="flag">⚠ read this</span>' : "";
+    const u = safeUrl(n.link);
+    const t = u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title);
+    return `<li>${t}${flag} <span>(${esc(n.source)} ${esc(n.date)})</span></li>`;
+  }).join("")}</ul><div>Headlines are shown for you to read. The bot does not judge them, except to mark scary words.</div></div>`;
+}
+function loadCap() { const v = parseFloat(store.get(CAPKEY)); return v > 0 ? v : 100000; }
+function saveCap(v) { store.set(CAPKEY, String(v)); }
+function loadBudget() { const v = parseFloat(store.get(BKEY)); return v > 0 ? v : 500; }
+
+/* ---------- My holdings ---------- */
+function holdCard(h) {
+  const e = evaluate(h);
+  const invested = h.price * h.qty;
+  const cur = e.px == null ? null : e.px * h.qty;
+  const pl = cur == null ? null : cur - invested;
+  const plTxt = pl == null ? "n/a" : (pl >= 0 ? "+" : "") + inr(pl) + " (" + (e.ret * 100).toFixed(1) + "%)";
+  const basis = e.live != null ? `Delayed live price ${inr(e.live)}* (${istTime(Q.as_of)} IST)` : "Closing price";
+  const del = h.src === "git" ? `<div class="meta">Saved in docs/holdings.json on GitHub. Edit that file to remove it.</div>` : `<button class="small" data-del="${h.li}">Remove (I sold it)</button>`;
+  return `<div class="card ${e.verdict}">
+    <div class="row"><span class="sym">${esc(h.symbol)}</span><span class="badge">${e.verdict}</span></div>
+    <div class="meta">${h.qty} shares at ${inr(h.price)} · ${h.type === "short" ? "Short term" : "Long term"} · bought ${esc(h.date)} · ${h.src === "git" ? "from GitHub" : "saved on this device"}</div>
+    <div class="grid"><div>Invested<b>${inr(invested)}</b></div><div>Now<b>${cur == null ? "n/a" : inr(cur)}</b></div><div>Profit/Loss<b class="pl ${pl != null && pl < 0 ? "SELL" : "HOLD"}">${plTxt}</b></div></div>
+    <div class="meta">Price used: ${basis}</div>
+    <ul>${e.why.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    ${h.type === "short" && e.stop ? `<div class="meta">Stop-loss ${inr(e.stop)} · Target ${inr(e.target)}</div>` : ""}
+    ${newsHtml(h.symbol)}${askBox(h.symbol)}
+    <div style="margin-top:8px">${del}</div></div>`;
+}
+function holdView() {
+  const hs = allH(), mine = loadH();
+  const today = new Date().toISOString().slice(0, 10);
+  let total = 0, now = 0;
+  hs.forEach(h => { const px = livePx(h.symbol) != null ? livePx(h.symbol) : (SMAP[h.symbol] ? SMAP[h.symbol].price : h.price); total += h.price * h.qty; now += px * h.qty; });
+  const summary = hs.length ? `<div class="card"><div class="grid"><div>Total invested<b>${inr(total)}</b></div><div>Worth now<b>${inr(now)}</b></div><div>Overall<b class="pl ${now < total ? "SELL" : "HOLD"}">${now >= total ? "+" : ""}${inr(now - total)}</b></div></div></div>` : "";
+  const opts = D.short.map(r => r.symbol).sort().map(s => `<option value="${esc(s)}">${esc(nameOf(s))}</option>`).join("");
+  return `<div class="card"><div class="sym">Add a stock you bought</div>
+    <form id="addf">
+      <div class="full"><label>Stock (type to search)</label><input id="f-sym" list="symlist" placeholder="e.g. HCLTECH" autocomplete="off" required><datalist id="symlist">${opts}</datalist></div>
+      <div><label>Buy price per share (₹)</label><input id="f-price" type="number" step="0.05" min="0" required></div>
+      <div><label>How many shares</label><input id="f-qty" type="number" step="1" min="1" required></div>
+      <div><label>Date bought</label><input id="f-date" type="date" value="${today}" max="${today}" required></div>
+      <div><label>Plan</label><select id="f-type"><option value="short">Short term (1-3 months)</option><option value="long">Long term (3+ years)</option></select></div>
+      <div class="full"><button class="act" type="submit" style="width:100%">Save to my holdings</button></div>
+    </form></div>
+    ${summary}
+    ${hs.length ? hs.map(holdCard).join("") : '<div class="card meta">No holdings yet. Add the stocks you bought above. After every evening update (and with delayed prices during market hours) this tab tells you HOLD, WATCH, REVIEW or SELL for each one.</div>'}
+    <details class="card"><summary>Backup, or keep my list on GitHub</summary>
+      <div class="meta" style="margin:6px 0">Stocks you add here are saved only in this browser on this device. Copy this text somewhere safe. To restore, paste it back and press Restore.</div>
+      <textarea id="bk">${esc(JSON.stringify(mine))}</textarea>
+      <div style="margin:6px 0"><button class="small" id="restore">Restore from text</button></div>
+      <div class="meta">To keep your list on GitHub so it works on every device: in your repository open the <b>docs</b> folder, click <b>Add file</b>, <b>Create new file</b>, name it <b>holdings.json</b>, paste the text above, and commit. The page and the daily scan will read it. Your repository must be public for the page, so only do this if you are comfortable with that list being publicly visible.</div></details>`;
+}
+function bindHold() {
+  const f = document.getElementById("addf");
+  if (!f) return;
+  const sym = document.getElementById("f-sym"), pr = document.getElementById("f-price");
+  sym.oninput = () => { const s = SMAP[sym.value.trim().toUpperCase()]; pr.placeholder = s ? "Latest close " + s.price : ""; };
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const sy = sym.value.trim().toUpperCase();
+    if (!SMAP[sy]) { alert("Pick a stock from the list (type the symbol, for example HCLTECH)."); return; }
+    const h = loadH();
+    h.push({symbol: sy, price: parseFloat(pr.value), qty: parseInt(document.getElementById("f-qty").value, 10),
+            date: document.getElementById("f-date").value, type: document.getElementById("f-type").value});
+    saveH(h); render();
+  };
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const h = loadH(); h.splice(+b.dataset.del, 1); saveH(h); render(); });
+  document.getElementById("restore").onclick = () => {
+    try {
+      const a = JSON.parse(document.getElementById("bk").value);
+      if (!Array.isArray(a)) throw 0;
+      saveH(a.filter(validH)); render();
+    } catch (e) { alert("That text is not a valid backup."); }
+  };
+}
+
+/* ---------- Ask about a stock (rule-based answers + copy for Claude) ---------- */
+function stockData(sym) { const s = SMAP[sym]; return {s, l: LMAP[sym], news: D.news[sym] || [], h: s && s.history}; }
+function askBox(sym) {
+  const q = (t, k) => `<button type="button" class="small" data-q="${k}">${t}</button>`;
+  return `<details class="ask" data-sym="${esc(sym)}"><summary>Ask about ${esc(sym)}</summary>
+    <div class="chips">${q("Can I buy this?", "can i buy this")}${q("Is it safe?", "is it safe")}${q("How many shares?", "how many shares")}${q("Stop-loss / target?", "stop loss and target")}${q("Why this score?", "why this score")}${q("Any bad news?", "news")}${q("Should I sell?", "should i sell")}</div>
+    <form class="askf"><input type="text" placeholder="Type your question about ${esc(sym)}" aria-label="Question"><button class="act" type="submit">Ask</button></form>
+    <div class="ans"></div>
+    <div style="margin-top:8px"><button type="button" class="small" data-copy="1">Copy for Claude (deeper second opinion)</button></div></details>`;
+}
+function checksFor(sym) {
+  const {s, l, news, h} = stockData(sym), m = D.market, out = [];
+  const add = (ok, t) => out.push({ok, t});
+  if (m) add(m.status === "OK", "Market (Nifty 50) is " + m.status + (m.status === "OK" ? "" : ", so be careful with new buys"));
+  add(s.score >= 70, "Short-term score " + s.score + "/100 (needs 70 or more)");
+  add(!!l && l.score >= 65, "Business score " + (l ? l.score : "n/a") + "/100 (needs 65 or more)");
+  add(s.price > s.sma50 && s.sma50 > s.sma200, "Trend: price above its 50-day average, and the 50-day above the 200-day");
+  const ext = s.price / s.sma50 - 1;
+  add(ext <= 0.15, "Price is " + (ext * 100).toFixed(0) + "% above its 50-day average (over 15% is stretched and risky)");
+  add(!!h.signals && h.hit_rate >= h.base_hit_rate, h.signals ? "Past record: this signal gained " + pct(h.hit_rate) + " of the time vs " + pct(h.base_hit_rate) + " for a random day" : "No past record for this signal");
+  const warn = news.filter(n => BAD.test(n.title));
+  add(!warn.length, warn.length ? "Scary word in a headline: " + warn[0].title : (news.length ? "No scary words in recent headlines" : "No headlines were checked for this stock"));
+  return out;
+}
+function sizingText(sym) {
+  const s = SMAP[sym], cap = loadCap(), risk = s.price - s.stop_loss;
+  let qty = Math.min(Math.floor(cap * 0.01 / risk), Math.floor(cap * 0.15 / s.price));
+  if (D.market && D.market.status !== "OK") qty = Math.floor(qty / 2);
+  if (qty < 1) return `With ${inr(cap)} the safety limits allow less than 1 share. Change your amount in the Top picks tab, or try the Small budget tab.`;
+  const amt = qty * s.price;
+  return `For ${inr(cap)} (change it in the Top picks tab) the safe size is about <b>${qty} shares</b> (${inr(amt)}). If the stop-loss ${inr(s.stop_loss)} is hit you lose about ${inr(qty * risk)}, which is ${(qty * risk / cap * 100).toFixed(1)}% of your money.${D.market && D.market.status !== "OK" ? " Size is halved because the market is not OK." : ""}`;
+}
+const SAFETY = `<div class="meta" style="margin-top:6px">Check the live price in Zerodha first, always use a stop-loss, and invest only money you can afford to lose. This answer comes from fixed rules and the latest closing data. It is not licensed advice and not a guarantee.</div>`;
+function answerFor(sym, qraw) {
+  const q = qraw.toLowerCase(), {s, l, news} = stockData(sym);
+  if (!s) return "No data for this stock today.";
+  if (/news|headline/.test(q)) {
+    return news.length ? `<ul>${news.map(n => `<li>${BAD.test(n.title) ? '<span class="no">⚠</span> ' : ""}${esc(n.title)} <span class="meta">(${esc(n.source)} ${esc(n.date)})</span></li>`).join("")}</ul>The bot only marks scary words. Read the headlines yourself.` : "No headlines were checked for this stock in the last update (headlines are fetched for Nifty 50, your GitHub holdings and the best-scoring stocks).";
+  }
+  if (/sell|exit|keep|hold|book|stay/.test(q)) {
+    const mine = allH().filter(h => h.symbol === sym);
+    if (mine.length) { const e = evaluate(mine[mine.length - 1]); return `<div class="verdict"><b>Your ${esc(sym)} holding: ${e.verdict}</b><ul>${e.why.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; }
+    return `You have not added ${esc(sym)} to <b>My holdings</b>, so I can't judge your position. Add your buy price and shares there. In general: sell if the price hits your stop-loss (${inr(s.stop_loss)} for a fresh entry today), consider booking profit near the target (${inr(s.target)}), and review if the score drops below 50.`;
+  }
+  if (/how many|quantity|shares|amount|how much|invest/.test(q)) return sizingText(sym);
+  if (/stop|target/.test(q)) return `For an entry at the latest close ${inr(s.price)}: stop-loss <b>${inr(s.stop_loss)}</b> (sell if it falls here) and target <b>${inr(s.target)}</b>. They come from the stock's normal daily swings (3x and 5x ATR).`;
+  if (/why|reason|explain|score/.test(q)) return `<ul>${s.reasons.map(x => `<li>${esc(x)}</li>`).join("")}${l ? l.reasons.map(x => `<li>${esc(x)}</li>`).join("") : ""}</ul>Short-term score ${s.score}/100${l ? ", business score " + l.score + "/100" : ""}.`;
+  const cs = checksFor(sym), fails = cs.filter(c => !c.ok).length;
+  const verdict = fails === 0 ? "All checks pass. This is the strongest setup the bot can show, but it is still not a guarantee."
+    : fails <= 2 ? "Mixed picture. If you still want it, wait for the failed checks to improve, or use a smaller amount."
+    : "Not a good setup right now. The safer choice is to wait.";
+  return `<ul>${cs.map(c => `<li><span class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"}</span> ${esc(c.t)}</li>`).join("")}</ul><div class="verdict"><b>${fails} of ${cs.length} checks failed.</b> ${verdict}</div><div style="margin-top:6px">${sizingText(sym)}</div>`;
+}
+function askAnswer(box, qraw) {
+  const q = (qraw || "").trim() || "can i buy this";
+  box.querySelector(".ans").innerHTML = `<div class="meta">You asked: ${esc(q)}</div>${answerFor(box.dataset.sym, q)}${SAFETY}`;
+}
+function claudePrompt(sym, question) {
+  const {s, l, news, h} = stockData(sym), m = D.market;
+  return `I am a beginner thinking about buying ${sym} (NSE: ${nameOf(sym)}). Here is today's data from my screener (prices as of ${D.as_of} close):
+- Price ${s.price}; stop-loss ${s.stop_loss}; target ${s.target}
+- Short-term score ${s.score}/100 (${s.signal}); business score ${l ? l.score + "/100 (" + l.signal + ")" : "n/a"}
+- Short-term reasons: ${s.reasons.join("; ")}
+- Business reasons: ${l ? l.reasons.join("; ") : "n/a"}
+- Past record of this signal on this stock: ${h.signals ? pct(h.hit_rate) + " gains after ~2 months vs " + pct(h.base_hit_rate) + " for a random day (" + h.signals + " days)" : "no past record"}
+- Market (Nifty 50): ${m ? m.status + ", 1 day " + (m.d1 * 100).toFixed(1) + "%, 5 days " + (m.d5 * 100).toFixed(1) + "%" : "unknown"}
+- Recent headlines: ${news.length ? news.map(n => n.title + " (" + n.source + ")").join(" | ") : "none"}
+
+My question: ${question}
+
+Please give me a balanced second opinion as a careful analyst: the main risks, what would make you avoid it, what I should verify myself (for example latest results, news, valuation), and a sensible position size for a beginner. Do not promise profits.`;
+}
+function copyForClaude(box) {
+  const input = box.querySelector("input"), sym = box.dataset.sym;
+  const text = claudePrompt(sym, (input.value || "").trim() || "Is it a good idea to buy this stock now?");
+  const ans = box.querySelector(".ans");
+  const fallback = () => { ans.innerHTML = `<div class="meta">Copy this text (select all, Ctrl+C) and paste it into Claude:</div><textarea readonly>${esc(text)}</textarea>`; ans.querySelector("textarea").select(); };
+  try { navigator.clipboard.writeText(text).then(() => { ans.innerHTML = `<div class="verdict"><b>Copied.</b> Paste it into your Claude chat for a deeper second opinion.</div>`; }, fallback); } catch (e) { fallback(); }
+}
+document.addEventListener("click", ev => {
+  const more = ev.target.closest("[data-more]");
+  if (more) { LIMIT += 30; render(); return; }
+  const b = ev.target.closest("[data-q],[data-copy]");
+  if (!b) return;
+  const box = b.closest(".ask");
+  if (b.dataset.copy) copyForClaude(box); else askAnswer(box, b.dataset.q);
+});
+document.addEventListener("change", ev => {
+  if (ev.target.id === "cap" || ev.target.id === "bud") ev.target.form.requestSubmit();
+});
+document.addEventListener("submit", ev => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (f.classList.contains("askf")) askAnswer(f.closest(".ask"), f.querySelector("input").value);
+  else if (f.id === "capf") { const v = parseFloat(document.getElementById("cap").value); if (v > 0) { saveCap(v); render(); } }
+  else if (f.id === "budf") { const v = parseFloat(document.getElementById("bud").value); if (v > 0) { store.set(BKEY, String(v)); render(); } }
+});
+
+/* ---------- Top picks: strict filter + position sizing ---------- */
+function pickRows() {
+  return SH().map(s => {
+    const l = LMAP[s.symbol], h = s.history;
+    const warn = (D.news[s.symbol] || []).some(n => BAD.test(n.title));
+    const fails = [];
+    if (s.score < 70) fails.push("short-term score is below 70");
+    if (!l || l.score < 65) fails.push("business score is below 65");
+    if (!h.signals) fails.push("no past record for this signal");
+    else if (h.hit_rate < h.base_hit_rate) fails.push("this signal was historically no better than a random day");
+    if (warn) fails.push("a scary word appears in recent headlines");
+    return {s, l, h, fails, warn, combined: Math.round(0.5 * s.score + (l ? 0.5 * l.score : 0))};
+  });
+}
+function pickCard(r, cap, half, i) {
+  const s = r.s, risk = s.price - s.stop_loss;
+  let qty = Math.min(Math.floor(cap * 0.01 / risk), Math.floor(cap * 0.15 / s.price));
+  if (half) qty = Math.floor(qty / 2);
+  const amt = qty * s.price, loss = qty * risk;
+  const buy = qty < 1
+    ? "Your capital is too small to buy even 1 share within the safety limits. Try the Small budget tab."
+    : `Buy about <b>${qty} shares</b> (${inr(amt)}, ${(amt / cap * 100).toFixed(0)}% of your money). If the stop-loss is hit you lose about ${inr(loss)} (${(loss / cap * 100).toFixed(1)}% of your money).`;
+  return {amt, html: `<div class="card BUY">
+    <div class="row"><span class="sym">#${i + 1} ${esc(s.symbol)}</span><span class="badge">PICK</span></div>
+    <div class="meta">${esc(nameOf(s.symbol))} · Close ${inr(s.price)}<br>Combined score <b data-count="${r.combined}">${r.combined}</b>/100 (short term ${s.score}, business ${r.l ? r.l.score : "n/a"})</div>
+    <div class="bar"><i style="--w:${r.combined}%"></i></div>
+    <div class="grid"><div>Entry<b>${inr(s.price)}</b>${liveHtml(s.symbol)}</div><div>Stop-loss<b>${inr(s.stop_loss)}</b></div><div>Target<b>${inr(s.target)}</b></div></div>
+    <div style="font-size:13px">${buy}</div>
+    <ul>${s.reasons.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}${r.l ? r.l.reasons.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("") : ""}</ul>
+    <div class="hist">On this stock's own past, this signal gained after ~2 months ${pct(r.h.hit_rate)} of the time versus ${pct(r.h.base_hit_rate)} for a random day. Past results do not predict the future.</div>
+    ${newsHtml(s.symbol)}${askBox(s.symbol)}</div>`};
+}
+function picksView() {
+  const cap = loadCap(), m = D.market, rows = pickRows();
+  const falling = m && m.status === "FALLING", caution = m && m.status === "CAUTION";
+  const passed = rows.filter(r => !r.fails.length).sort((a, b) => b.combined - a.combined).slice(0, 7);
+  const close = rows.filter(r => r.fails.length === 1).sort((a, b) => b.combined - a.combined).slice(0, 3);
+  const capCard = `<div class="card"><div class="sym">How much money are you investing?</div>
+    <form id="capf"><div class="full"><label>Total money for this plan (₹)</label><input id="cap" type="number" min="1000" step="1000" value="${cap}"></div></form>
+    <div class="meta" style="margin-top:6px">Showing Nifty ${UNI}. Rules used: risk at most 1% of your money per stock, at most 15% in any one stock, at most 7 stocks. Under about ₹20,000 try the Small budget tab.</div></div>`;
+  let body;
+  if (falling) {
+    body = `<div class="card SELL"><div class="sym">Market is falling: stay in cash today</div><ul><li>Experienced investors often wait and do nothing when the whole market is dropping.</li><li>${esc((m.reasons || []).join(". "))}.</li><li>Look again after the next update.</li></ul></div>`;
+  } else if (!passed.length) {
+    body = `<div class="card WATCH"><div class="sym">No stock passes all the checks today</div><ul><li>Doing nothing is a valid decision. Strict rules mean there are many days with no pick.</li></ul></div>`;
+  } else {
+    let total = 0;
+    const cards = passed.map((r, i) => { const c = pickCard(r, cap, caution, i); total += c.amt; return c.html; });
+    body = (caution ? `<div class="card WATCH"><b>Market is in CAUTION</b>: sizes below are cut in half. ${esc((m.reasons || []).join(". "))}.</div>` : "")
+      + cards.join("")
+      + `<div class="card"><div class="grid"><div>In picks<b>${inr(total)}</b></div><div>Left in cash<b>${inr(cap - total)}</b></div><div>Picks<b>${passed.length}</b></div></div></div>`;
+  }
+  const closeHtml = (close.length && !falling) ? `<div class="card"><div class="sym">Close, but not ready</div><ul>${close.map(r => `<li><b>${esc(r.s.symbol)}</b> (combined ${r.combined}): ${esc(r.fails[0])}</li>`).join("")}</ul></div>` : "";
+  return capCard + body + closeHtml;
+}
+
+/* ---------- Small budget: stocks you can actually afford ---------- */
+function budgetCard(r, amt, i) {
+  const s = r.s, qty = Math.floor(amt / s.price), cost = qty * s.price, risk = qty * (s.price - s.stop_loss);
+  return `<div class="card BUY">
+    <div class="row"><span class="sym">#${i + 1} ${esc(s.symbol)}</span><span class="badge">AFFORDABLE</span></div>
+    <div class="meta">${esc(nameOf(s.symbol))} · Close ${inr(s.price)}<br>Combined score <b data-count="${r.combined}">${r.combined}</b>/100 (short term ${s.score}, business ${r.l ? r.l.score : "n/a"})</div>
+    <div class="bar"><i style="--w:${r.combined}%"></i></div>
+    <div class="grid"><div>Entry<b>${inr(s.price)}</b>${liveHtml(s.symbol)}</div><div>Stop-loss<b>${inr(s.stop_loss)}</b></div><div>Target<b>${inr(s.target)}</b></div></div>
+    <div style="font-size:13px">You can buy <b>${qty} share${qty > 1 ? "s" : ""}</b> for ${inr(cost)} (${inr(amt - cost)} left over). If the stop-loss is hit you lose about ${inr(risk)} (${(risk / amt * 100).toFixed(0)}% of your ${inr(amt)}).</div>
+    <ul>${s.reasons.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("")}${r.l ? r.l.reasons.slice(0, 3).map(x => `<li>${esc(x)}</li>`).join("") : ""}</ul>
+    ${newsHtml(s.symbol)}${askBox(s.symbol)}</div>`;
+}
+function budgetView() {
+  const amt = loadBudget();
+  const rows = SH().filter(s => s.price <= amt).map(s => {
+    const l = LMAP[s.symbol], ext = s.price / s.sma50 - 1, warn = (D.news[s.symbol] || []).some(n => BAD.test(n.title));
+    return {s, l, ext, warn, combined: Math.round(0.5 * s.score + (l ? 0.5 * l.score : 0))};
+  });
+  const good = rows.filter(r => r.combined >= 60 && r.s.price > r.s.sma50 && r.ext <= 0.15 && !r.warn).sort((a, b) => b.combined - a.combined).slice(0, 8);
+  const inputCard = `<div class="card"><div class="sym">How much do you want to invest? (₹)</div>
+    <form id="budf"><div class="full"><label>Your amount, for example 100, 250 or 5000</label><input id="bud" type="number" min="1" step="1" value="${amt}"></div></form>
+    <div class="meta" style="margin-top:6px">Showing stocks in Nifty ${UNI} that cost ${inr(amt)} or less for one share, ranked by the combined score, with the same trend and headline checks. ${rows.length} stock${rows.length === 1 ? "" : "s"} cost ${inr(amt)} or less.${UNI !== "500" && AV.includes("500") ? " Switch the list at the top to Nifty 500 for more choice." : ""}</div></div>`;
+  const care = `<div class="card WATCH"><div class="sym">Before you buy with a very small amount</div><ul>
+    <li><b>Fees matter a lot.</b> Fixed charges can eat a big part of a tiny trade. For shares you hold (delivery), selling usually carries a flat charge of roughly ₹16 including GST at Zerodha (please check their current charges page), plus small taxes. On ₹250 that is about 6%, so the stock must rise that much just to break even.</li>
+    <li><b>A low price per share is not "cheap".</b> It says nothing about value. Cheaper stocks can be more volatile and harder to sell.</li>
+    <li><b>Keep it to one stock.</b> Splitting ₹250 across several stocks multiplies the fees.</li>
+    <li><b>Often more sensible for ₹100 to ₹500:</b> a monthly SIP in a Nifty 50 index fund (many funds accept SIPs from about ₹100 to ₹500, check the minimum for the fund you choose), or one unit of a Nifty 50 index ETF. Both spread the risk over 50 companies.</li>
+    <li>Headlines were checked only for Nifty 50, your GitHub holdings and the best-scoring stocks, so read the news yourself before buying.</li></ul></div>`;
+  let body;
+  if (!rows.length) body = `<div class="card WATCH"><div class="sym">No stock in Nifty ${UNI} costs ${inr(amt)} or less</div><ul><li>${UNI !== "500" && AV.includes("500") ? "Switch the list at the top to Nifty 500, or " : ""}try a larger amount, or consider the index fund SIP idea below.</li></ul></div>`;
+  else if (!good.length) body = `<div class="card WATCH"><div class="sym">${rows.length} stocks are affordable, but none pass the checks today</div><ul><li>Doing nothing is a valid decision. Check again after the next update.</li></ul></div>`;
+  else body = good.map((r, i) => budgetCard(r, amt, i)).join("");
+  return inputCard + body + care;
+}
+
+/* ---------- Short term / Long term lists ---------- */
+function shortCard(r) {
+  const h = r.history;
+  const hist = h.signals
+    ? `On this stock's own last 5 years, days scoring 70+ were followed by a gain after ~2 months <b>${pct(h.hit_rate)}</b> of the time (average ${(h.avg_return * 100).toFixed(1)}%), versus ${pct(h.base_hit_rate)} for any random day. Based on ${h.signals} past days. Past results do not predict the future.`
+    : "This stock never scored 70+ in the last 5 years, so there is no past record for the rule.";
+  return `<div class="card ${r.signal}">
+    <div class="row"><span class="sym">${esc(r.symbol)}</span><span class="badge">${r.signal}</span></div>
+    <div class="meta">${esc(nameOf(r.symbol))}<br>Close ${inr(r.price)} · Score <b data-count="${r.score}">${r.score}</b>/100</div>
+    <div class="bar"><i style="--w:${r.score}%"></i></div>
+    <div class="grid"><div>Entry<b>${inr(r.price)}</b>${liveHtml(r.symbol)}</div><div>Stop-loss<b>${inr(r.stop_loss)}</b></div><div>Target<b>${inr(r.target)}</b></div></div>
+    <ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="hist">${hist}</div>${askBox(r.symbol)}</div>`;
+}
+function longCard(r) {
+  const miss = r.missing.length ? `<li>Data missing for: ${esc(r.missing.join(", "))}</li>` : "";
+  return `<div class="card ${r.signal}">
+    <div class="row"><span class="sym">${esc(r.symbol)}</span><span class="badge">${r.signal}</span></div>
+    <div class="meta">${esc(r.name)}${r.sector ? " · " + esc(r.sector) : ""}<br>Close ${inr(r.price)} · Score <b data-count="${r.score}">${r.score}</b>/100</div>
+    <div class="bar"><i style="--w:${r.score}%"></i></div>
+    <ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}${miss}</ul>${askBox(r.symbol)}</div>`;
+}
+function listView() {
+  const rows = (tab === "short" ? SH() : LG()).filter(matchQ), shown = rows.slice(0, LIMIT);
+  if (!rows.length) return `<div class="card meta">No stock matches${QUERY ? " “" + esc(QUERY) + "”" : ""} in Nifty ${UNI}.</div>`;
+  return `<div class="meta">Showing ${shown.length} of ${rows.length} stocks in Nifty ${UNI}, best score first.</div>`
+    + shown.map(tab === "short" ? shortCard : longCard).join("")
+    + (rows.length > LIMIT ? `<button class="more" data-more="1">Show ${Math.min(30, rows.length - LIMIT)} more</button>` : "");
+}
+
+/* ---------- banners, footer, render ---------- */
+function topBanners() {
+  const sells = allH().filter(h => evaluate(h).verdict === "SELL").map(h => h.symbol);
+  document.getElementById("alert").innerHTML = sells.length
+    ? `<div class="alert">⚠ SELL signal for ${sells.length} of your stocks: ${esc(sells.join(", "))}. Open "My holdings" for the reasons.</div>` : "";
+  const m = D.market;
+  document.getElementById("mkt").innerHTML = m
+    ? `<div class="mkt"><b>Market (Nifty 50): <span class="${m.status}"><span class="dot"></span>${m.status}</span></b> · 1 day ${(m.d1 * 100).toFixed(1)}% · 5 days ${(m.d5 * 100).toFixed(1)}% · ${(m.from_high * 100).toFixed(0)}% from 1-year high${m.reasons.length ? "<br>" + esc(m.reasons.join(". ")) + "." : ""}</div>`
+    : `<div class="mkt">Market trend data was not available in the last update.</div>`;
+}
+const LIVE_NOTE = " *Delayed prices come from Yahoo Finance and are refreshed about every 5 minutes on weekdays during market hours. They can be 15 minutes or more behind, so always check the live price in Zerodha before you act.";
+const FOOT = {
+  picks: "Top picks passes only stocks where the short-term score is 70+, the business score is 65+, the signal has beaten a random day on that stock's own past, and no scary words are in the headlines. Then it sizes each position so one mistake costs at most about 1% of your money. This is a strict rule filter, not the judgment of an experienced investor. Many days will show few or no picks, and that is intended." + LIVE_NOTE,
+  budget: "Small budget lists affordable stocks with the same trend and headline checks. It cannot beat the fixed fees on very small trades, so read the box above carefully." + LIVE_NOTE,
+  hold: "Keep/sell verdicts use your buy price and the latest price (delayed live price when fresh, otherwise the closing price). Short-term stop-loss = 3x ATR below your buy price, target = 5x ATR above." + LIVE_NOTE,
+  short: "Short-term score: trend, 3-month momentum, RSI, volume and how stretched the price is. Stop-loss = 3x ATR below price, target = 5x ATR above. Entry is the latest close." + LIVE_NOTE,
+  long: "Long-term score: return on equity, margins, profit and revenue growth, debt, P/E, multi-year price growth and trend. Company numbers come from Yahoo Finance and may be delayed or wrong. Fundamentals can be missing for some smaller stocks."
+};
+const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(root) {
+  if (REDUCED || document.body.classList.contains("noanim")) return;
+  root.querySelectorAll("[data-count]").forEach(el => {
+    const end = +el.dataset.count, t0 = performance.now(), dur = 900;
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(end * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    el.textContent = 0; requestAnimationFrame(step);
+  });
+}
+function render() {
+  topBanners();
+  const el = document.getElementById("list");
+  if (tab === "picks") el.innerHTML = picksView();
+  else if (tab === "budget") el.innerHTML = budgetView();
+  else if (tab === "hold") { el.innerHTML = holdView(); bindHold(); }
+  else el.innerHTML = listView();
+  Array.from(el.children).forEach((c, i) => c.style.setProperty("--i", Math.min(i, 14)));
+  countUp(el);
+  paintLive();
+  TABS.forEach(t => document.getElementById("b-" + t).setAttribute("aria-pressed", tab === t));
+  document.getElementById("foot").textContent = FOOT[tab];
+}
+
+/* ---------- start-up ---------- */
+document.getElementById("asof").textContent = `Prices as of ${D.as_of} close · scan updated ${D.generated}`;
+(function setupControls() {
+  const sel = document.getElementById("uni"), counts = (D.universe && D.universe.counts) || {};
+  sel.innerHTML = ["50", "200", "500"].map(k => {
+    const ok = AV.includes(k);
+    return `<option value="${k}"${ok ? "" : " disabled"}${k === UNI ? " selected" : ""}>Nifty ${k}${ok ? " (" + (counts[k] || 0) + ")" : " (not available)"}</option>`;
+  }).join("");
+  sel.onchange = () => { UNI = sel.value; store.set(UKEY, UNI); LIMIT = 30; render(); };
+  const w = (D.universe && D.universe.warnings) || [];
+  document.getElementById("uwarn").innerHTML = w.length ? `<div class="mkt">${w.map(esc).join("<br>")}</div>` : "";
+  let t = null;
+  document.getElementById("q").oninput = ev => {
+    clearTimeout(t);
+    t = setTimeout(() => { QUERY = ev.target.value.trim().toUpperCase(); LIMIT = 30; if (tab !== "short" && tab !== "long") tab = "short"; render(); }, 150);
+  };
+})();
+TABS.forEach(t => document.getElementById("b-" + t).onclick = () => { tab = t; LIMIT = 30; render(); });
+render();
+loadGitHoldings();
+pollQuotes();
+setInterval(() => { if (!document.hidden) pollQuotes(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollQuotes(); });
+</script>
+</body>
+</html>
